@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Sms\OursmsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Config;
@@ -23,7 +24,6 @@ class AuthController extends Controller
         $lang = $request->header("lang","en");
 
         Config::set('lang',$lang);
-        
 
         file_put_contents("request.txt",json_encode($request->all()));
 
@@ -49,7 +49,6 @@ class AuthController extends Controller
         if($user==null){
 
           $user = User::CreateUser($arr);
-          
           $new_user = 1;
 
 
@@ -58,36 +57,37 @@ class AuthController extends Controller
 
             $user->otp = $arr["otp"];
             $user->save();
-            
             $new_user = 0;
 
         }
-        
 
         if($user){
-          
-/*
-        $response = Http::get('http://www.jawalbsms.ws/api.php/sendsms?user=Kammel%20App&pass=Kamel@2024Password&to='.$user->phone.'&message=sad&sender=Kammel%20App');
 
-*/
+            // Initialize OursmsService
+            $oursmsService = new OursmsService();
 
-        $response = Http::get('http://www.jawalbsms.ws/api.php/sendsms',["user"=>"Kammel App" ,"pass"=>"Kamel@2024Password","to"=>$arr["code"].$arr["phone"],"message"=>"OTP : ".$arr["otp"],"sender"=>"Kammel App","unicode"=>"u"]);
-        
-        if($new_user==1 && ! str_contains($response->body(),"Success")){
-            $user->delete();
-            $message = ["ar"=>"حدث خطأ","en"=>"Error"];
+            // Format phone number with country code
+            $fullPhone = $arr["code"] . $arr["phone"];
 
-            return ["code"=>200,"success"=>false,"message"=>$message[$lang]];
-        }
-        
-file_put_contents("vvv2.txt",json_encode($response->body()));
+            // Prepare OTP message
+            $otpMessage = "OTP : " . $arr["otp"];
+
+            // Send SMS
+            $response = $oursmsService->send($fullPhone, $otpMessage);
+
+            if($new_user==1 && !$response['success']){
+                $user->delete();
+                $message = ["ar"=>"حدث خطأ","en"=>"Error"];
+
+                return ["code"=>200,"success"=>false,"message"=>$message[$lang]];
+            }
+
+            file_put_contents("vvv2.txt",json_encode($response['response']));
 
             return ["code"=>200,"success"=>true,"data"=>["otp"=>$arr["otp"]]];
-            
 
 
         }
-        
 
 
         $message = ["ar"=>"حدث خطأ","en"=>"Error"];
@@ -107,8 +107,6 @@ file_put_contents("vvv2.txt",json_encode($response->body()));
 
 
         $arr = $request->all();
-
-        
         if($arr["phone"][0]=="0"){
 
             $arr["phone"] = substr($arr["phone"], 1);
@@ -116,20 +114,14 @@ file_put_contents("vvv2.txt",json_encode($response->body()));
         }
 
         $user = User::where("phone",$arr["phone"])->where("otp",$arr["otp"])->where("active",1)->first();
-
-        
         if($user){
-         
             $token = $user->createToken('personal access client')->accessToken;
-
-            
             if($request->filled("fcm_token")){
 
                 $user->fcm_token = $request->fcm_token;
                 $user->save();
             }
             $user->refresh();
-            
             return["code"=>200,"success"=>true,"data"=>["access_token"=>$token,"user"=>$user]];
         }
         else{
@@ -154,8 +146,6 @@ file_put_contents("vvv2.txt",json_encode($response->body()));
         $arr["photo"] = $request->file("photo");
 
         $user = Auth::user();
-
-        
         if($user->UpdateProfile($arr)){
 
             return ["code"=>200,"success"=>true,"data"=>["user"=>$user]];
@@ -165,7 +155,7 @@ file_put_contents("vvv2.txt",json_encode($response->body()));
 
             $message = ["ar"=>"حدث خطأ","en"=>"Error"];
 
-            return ["code"=>200,"success"=>false,"message"=>$message[$lang]]; 
+            return ["code"=>200,"success"=>false,"message"=>$message[$lang]];
         }
 
 

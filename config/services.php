@@ -31,4 +31,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'oursms' => [
+        'token' => env('OURSMS_TOKEN', 'EILbAdsHwyE-XELIb33z'),
+        'api_key' => env('OURSMS_API_KEY', 'EILbAdsHwyE-XELIb33z'),
+        'user_name' => env('OURSMS_USER_NAME', 'Kammelapp'),
+        'sender_name' => env('OURSMS_SENDER_NAME', 'Kammel App'),
+    ],
+
 ];
